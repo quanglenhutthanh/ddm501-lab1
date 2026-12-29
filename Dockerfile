@@ -1,66 +1,52 @@
 # =============================================================================
 # Dockerfile for Movie Rating Prediction API
 # DDM501 - Lab 1: First ML Product
-#
-# TODO: Complete this Dockerfile
 # =============================================================================
 
 # -----------------------------------------------------------------------------
-# Base image
+# Stage 1: install dependencies
+# scikit-surprise has no prebuilt wheel, so a C compiler is needed here only
+# -----------------------------------------------------------------------------
+FROM python:3.10-slim AS builder
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
+# Copy requirements first so this layer is cached until they change
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# -----------------------------------------------------------------------------
+# Stage 2: runtime image, without the compiler
 # -----------------------------------------------------------------------------
 FROM python:3.10-slim
 
-# -----------------------------------------------------------------------------
-# TODO 1: Set working directory
-# -----------------------------------------------------------------------------
-# Hint: Use WORKDIR /app
+# curl is used by the health check
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
 
+WORKDIR /app
 
-# -----------------------------------------------------------------------------
-# TODO 2: Copy and install dependencies
-# -----------------------------------------------------------------------------
-# Requirements:
-# - Copy requirements.txt first (for Docker cache optimization)
-# - Install dependencies with pip (use --no-cache-dir)
-#
-# Hint:
-# COPY requirements.txt .
-# RUN pip install --no-cache-dir -r requirements.txt
+COPY --from=builder /opt/venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH" \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
 
+COPY . .
 
-# -----------------------------------------------------------------------------
-# TODO 3: Copy application code
-# -----------------------------------------------------------------------------
-# Hint: COPY . .
+# Do not run the API as root
+RUN useradd --create-home appuser
+USER appuser
 
+EXPOSE 8000
 
-# -----------------------------------------------------------------------------
-# TODO 4: Expose port
-# -----------------------------------------------------------------------------
-# Hint: EXPOSE 8000
+# /health returns 200 even when the model failed to load, so check the body too
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD curl -fsS http://localhost:8000/health | grep -q '"model_loaded":true' || exit 1
 
-
-# -----------------------------------------------------------------------------
-# TODO 5: Add health check (BONUS)
-# -----------------------------------------------------------------------------
-# Requirements:
-# - Check every 30 seconds
-# - Timeout after 10 seconds
-# - Start checking after 5 seconds
-# - Retry 3 times before marking unhealthy
-# - Use curl to check /health endpoint
-#
-# Hint:
-# HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-#   CMD curl -f http://localhost:8000/health || exit 1
-
-
-# -----------------------------------------------------------------------------
-# TODO 6: Set the startup command
-# -----------------------------------------------------------------------------
-# Requirements:
-# - Run uvicorn with app.main:app
-# - Bind to 0.0.0.0:8000
-#
-# Hint: CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
-
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

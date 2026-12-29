@@ -1,0 +1,28 @@
+# Version control and IDE
+.git
+.gitignore
+.idea/
+.vscode/
+
+# Python
+venv/
+env/
+__pycache__/
+*.py[cod]
+
+# Test output
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Data is only needed for training
+data/
+
+# Secrets
+.env
+
+# Not needed at runtime
+Dockerfile
+docker-compose.yml
+*.md
+.DS_Store
