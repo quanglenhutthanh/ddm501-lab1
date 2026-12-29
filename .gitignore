@@ -24,10 +24,6 @@ build/
 .coverage
 htmlcov/
 
-# Models (large files)
-models/*.pkl
-!models/.gitkeep
-
 # Data
 data/
 *.csv

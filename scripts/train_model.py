@@ -15,9 +15,16 @@ import pickle
 import os
 from pathlib import Path
 
-from surprise import Dataset, SVD
-from surprise.model_selection import cross_validate, train_test_split
-from surprise import accuracy
+# Keep the dataset inside the project (data/ is git-ignored).
+# Must be set before importing surprise, which reads it at import time.
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+os.environ.setdefault("SURPRISE_DATA_FOLDER", os.path.join(DATA_DIR, ""))
+
+from surprise import Dataset, SVD  # noqa: E402
+from surprise.model_selection import KFold, cross_validate  # noqa: E402
+
+# Fixed seed so that every run gives the same model and metrics
+RANDOM_STATE = 42
 
 
 def main():
@@ -37,7 +44,7 @@ def main():
     # Step 1: Load data
     # ==========================================================================
     print("\n[1/4] Loading MovieLens 100K dataset...")
-    data = Dataset.load_builtin('ml-100k')
+    data = Dataset.load_builtin('ml-100k', prompt=False)
     print("      Dataset loaded successfully!")
     print(f"      - This dataset contains 100,000 ratings")
     print(f"      - From 943 users on 1,682 movies")
@@ -52,7 +59,8 @@ def main():
         n_factors=100,      # Number of latent factors
         n_epochs=20,        # Number of training epochs
         lr_all=0.005,       # Learning rate
-        reg_all=0.02        # Regularization term
+        reg_all=0.02,       # Regularization term
+        random_state=RANDOM_STATE
     )
     
     # Run 5-fold cross-validation
@@ -60,7 +68,7 @@ def main():
         model, 
         data, 
         measures=['RMSE', 'MAE'], 
-        cv=5, 
+        cv=KFold(n_splits=5, random_state=RANDOM_STATE), 
         verbose=True
     )
     
