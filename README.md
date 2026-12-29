@@ -1,129 +1,178 @@
-# Lab 1: First ML Product - Movie Rating Prediction API
+# Movie Rating Prediction API
 
-## Overview
+DDM501 - Lab 1: First ML Product
 
-Build your first ML product - a Movie Rating Prediction API using collaborative filtering, REST API, and Docker containerization.
+A REST API that predicts the rating (1 to 5) a user would give to a movie. It serves an SVD collaborative filtering model trained on the [MovieLens 100K](https://grouplens.org/datasets/movielens/100k/) dataset: 100,000 ratings from 943 users on 1,682 movies.
 
-## Project Structure
+## Features
 
-```
-ddm501-lab1-starter/
-├── app/
-│   ├── __init__.py
-│   ├── main.py           # FastAPI application (TODO)
-│   ├── model.py          # ML model loading & prediction (TODO)
-│   ├── schemas.py        # Pydantic models (TODO)
-│   └── config.py         # Configuration
-├── models/               # Saved ML models
-├── tests/
-│   ├── __init__.py
-│   └── test_api.py       # Unit tests (TODO)
-├── scripts/
-│   └── train_model.py    # Model training script
-├── Dockerfile            # (TODO)
-├── docker-compose.yml    # (TODO)
-├── requirements.txt
-└── README.md
-```
+- Rating prediction for one user-movie pair, or up to 1,000 pairs in one request
+- Input validation with clear error messages
+- Health check that reports whether the model is loaded
+- Interactive API documentation (Swagger UI)
+- Docker image with a built-in health check
+- Reproducible training script (fixed random seed)
 
 ## Prerequisites
 
-- Python 3.10+
-- Docker & Docker Compose
-- Git
+- **With Docker:** Docker with Docker Compose v2
+- **Without Docker:** Python 3.10 to 3.12 and a C compiler, because `scikit-surprise` is compiled during installation
+  - Ubuntu: `sudo apt install build-essential python3-venv`
+  - macOS: `xcode-select --install`
+  - Windows: use WSL2 with Ubuntu, or install Microsoft C++ Build Tools
 
-## Quick Start
+## Quick Start with Docker
 
-### 1. Clone and Setup
+The trained model is included in the repository, so no training is needed.
 
 ```bash
-unzip ddm501-lab1-starter.zip
-cd ddm501-lab1-starter
+docker compose up -d --build
+docker compose ps        # STATUS shows "healthy" after about 30 seconds
+```
 
-# Create virtual environment
-python -m venv venv
-source venv/bin/activate  # Linux/Mac
-# venv\Scripts\activate   # Windows
+Open http://localhost:8000/docs to try the API. To stop it:
+
+```bash
+docker compose down
+```
+
+## Installation without Docker
+
+```bash
+# Create and activate a virtual environment
+python3 -m venv venv
+source venv/bin/activate      # Windows: venv\Scripts\activate
 
 # Install dependencies
 pip install -r requirements.txt
+
+# Start the API
+uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
-### 2. Train the Model
+### Retrain the model (optional)
 
 ```bash
 python scripts/train_model.py
 ```
 
-This will download MovieLens 100K dataset and train an SVD model.
+The script downloads the dataset to `data/`, runs 5-fold cross-validation, trains on all ratings and saves `models/svd_model.pkl`. Restart the API to load the new model.
 
-### 3. Run the API
+| Metric (5-fold cross-validation) | Mean |
+|---|---|
+| RMSE | 0.9350 |
+| MAE | 0.7372 |
+
+## API Usage
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/health` | Health status and whether the model is loaded |
+| POST | `/predict` | Predict one rating |
+| POST | `/predict/batch` | Predict up to 1,000 ratings |
+| GET | `/model/info` | Model version and type |
+| GET | `/` | API information |
+| GET | `/docs` | Swagger UI |
+
+### Health check
 
 ```bash
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+curl http://localhost:8000/health
 ```
 
-### 4. Test the API
+```json
+{"status": "healthy", "model_loaded": true}
+```
+
+### Predict one rating
 
 ```bash
-# Health check
-curl http://localhost:8000/health
-
-# Predict
-curl -X POST "http://localhost:8000/predict" \
+curl -X POST http://localhost:8000/predict \
   -H "Content-Type: application/json" \
   -d '{"user_id": "196", "movie_id": "242"}'
 ```
 
-### 5. Run with Docker
-
-```bash
-docker-compose build
-docker-compose up -d
+```json
+{"user_id": "196", "movie_id": "242", "predicted_rating": 3.58, "model_version": "1.0.0"}
 ```
 
-## API Endpoints
+IDs are strings. Unknown users and movies are accepted: the model falls back to average ratings.
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/health` | Health check |
-| POST | `/predict` | Get rating prediction |
-| GET | `/docs` | Swagger documentation |
+### Predict several ratings
 
-## TODO Tasks
+```bash
+curl -X POST http://localhost:8000/predict/batch \
+  -H "Content-Type: application/json" \
+  -d '{"predictions": [{"user_id": "196", "movie_id": "242"}, {"user_id": "186", "movie_id": "302"}]}'
+```
 
-Complete the following files:
+```json
+{
+  "predictions": [
+    {"user_id": "196", "movie_id": "242", "predicted_rating": 3.58, "model_version": "1.0.0"},
+    {"user_id": "186", "movie_id": "302", "predicted_rating": 3.84, "model_version": "1.0.0"}
+  ],
+  "total_count": 2
+}
+```
 
-- [ ] `app/model.py` - Implement `load_model()`, `predict()`, `predict_batch()`
-- [ ] `app/schemas.py` - Define Pydantic request/response models
-- [ ] `app/main.py` - Implement `/predict` endpoint with error handling
-- [ ] `Dockerfile` - Complete with health check
-- [ ] `docker-compose.yml` - Configure services
-- [ ] `tests/test_api.py` - Add edge case tests
+### Errors
+
+| Status | Meaning |
+|---|---|
+| 422 | Invalid input: missing field, empty ID, ID over 50 characters, or ID that is not a string |
+| 500 | Prediction failed; details are in the server log |
+| 503 | The model is not loaded |
+
+## Configuration
+
+| Environment variable | Default | Description |
+|---|---|---|
+| `MODEL_PATH` | `models/svd_model.pkl` | Model file to load |
+| `MODEL_VERSION` | `1.0.0` | Version returned with each prediction |
 
 ## Running Tests
 
 ```bash
-# Run all tests
 pytest tests/ -v
 
-# Run with coverage
+# With coverage report in htmlcov/
 pytest tests/ -v --cov=app --cov-report=html
 ```
 
-## Grading Rubric
+The tests use `models/svd_model.pkl`, which is included in the repository.
 
-| Criteria | Weight |
-|----------|--------|
-| Working ML Model | 25% |
-| REST API | 25% |
-| Docker Setup | 20% |
-| Test Cases | 20% |
-| Documentation | 10% |
+## Project Structure
 
-## Submission
+```
+├── app/
+│   ├── main.py           # FastAPI application and endpoints
+│   ├── model.py          # Model loading and prediction
+│   ├── schemas.py        # Request and response schemas
+│   └── config.py         # Configuration
+├── models/
+│   └── svd_model.pkl     # Trained model
+├── scripts/
+│   └── train_model.py    # Training script
+├── tests/
+│   └── test_api.py       # API and model tests
+├── Dockerfile
+├── docker-compose.yml
+├── requirements.txt
+└── README.md
+```
 
-1. Complete all TODO tasks
-2. Ensure all tests pass
-3. Push to your GitHub repository
-4. Submit the repository link
+## Notes
+
+- `scikit-surprise` is 1.1.4 instead of the starter's 1.1.3. Version 1.1.4 declares its build dependencies properly, which makes compiling it more reliable.
+- Only load model files you trust: Python pickle files can run code when opened.
+
+## Team
+
+| Name | GitHub | Contribution |
+|---|---|---|
+| | | |
+
+## Data Source
+
+F. Maxwell Harper and Joseph A. Konstan. 2015. The MovieLens Datasets: History and Context. ACM Transactions on Interactive Intelligent Systems (TiiS) 5, 4, Article 19. https://doi.org/10.1145/2827872
