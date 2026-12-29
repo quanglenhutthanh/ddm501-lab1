@@ -1,7 +1,5 @@
 """
 FastAPI application for Movie Rating Prediction.
-
-TODO: Complete the API endpoints below.
 """
 
 from fastapi import FastAPI, HTTPException
@@ -16,6 +14,7 @@ from app.schemas import (
     HealthResponse,
     BatchPredictionRequest,
     BatchPredictionResponse,
+    ErrorResponse,
 )
 
 # Setup logging
@@ -75,87 +74,69 @@ async def health_check():
 
 
 # =============================================================================
-# TODO 1: Implement the /predict endpoint
+# Prediction endpoints
 # =============================================================================
-# Requirements:
-# - Method: POST
-# - Path: /predict
-# - Request body: PredictionRequest (user_id, movie_id)
-# - Response: PredictionResponse (user_id, movie_id, predicted_rating, model_version)
-# - Handle exceptions and return appropriate HTTP errors
-#
-# Hints:
-# - Use model.predict(request.user_id, request.movie_id)
-# - Wrap in try-except to catch errors
-# - Raise HTTPException(status_code=500, detail=str(e)) for errors
-# - Use MODEL_VERSION from config for the model_version field
+# Error responses shown in Swagger; 422 is added by FastAPI
+PREDICTION_ERRORS = {
+    500: {"model": ErrorResponse, "description": "Prediction failed"},
+    503: {"model": ErrorResponse, "description": "Model not loaded"},
+}
 
-@app.post("/predict", response_model=PredictionResponse, tags=["Prediction"])
+
+def _predict_pairs(pairs: list) -> list:
+    """Predict ratings for (user_id, movie_id) pairs, turning failures into HTTP errors."""
+    if model is None or not model.is_loaded():
+        raise HTTPException(status_code=503, detail="Model not loaded")
+
+    try:
+        ratings = model.predict_batch(pairs)
+        return [
+            PredictionResponse(
+                user_id=user_id,
+                movie_id=movie_id,
+                predicted_rating=rating,
+                model_version=MODEL_VERSION,
+            )
+            for (user_id, movie_id), rating in zip(pairs, ratings)
+        ]
+    except Exception:
+        # Details go to the log only, so internals are not exposed to clients
+        logger.exception("Prediction error")
+        raise HTTPException(status_code=500, detail="Prediction failed")
+
+
+@app.post(
+    "/predict",
+    response_model=PredictionResponse,
+    responses=PREDICTION_ERRORS,
+    tags=["Prediction"],
+)
 async def predict(request: PredictionRequest):
     """
-    Predict movie rating for a user.
-    
-    Args:
-        request: PredictionRequest with user_id and movie_id
-        
-    Returns:
-        PredictionResponse with predicted rating
+    Predict the rating a user would give to a movie.
+
+    - **user_id**: user ID, for example "196"
+    - **movie_id**: movie ID, for example "242"
+
+    An unknown user or movie is not an error: the model falls back to average ratings.
     """
-    # TODO: Implement this endpoint
-    #
-    # Check if model is loaded
-    # if model is None or not model.is_loaded():
-    #     raise HTTPException(status_code=503, detail="Model not loaded")
-    #
-    # try:
-    #     rating = model.predict(???, ???)
-    #     return PredictionResponse(
-    #         user_id=???,
-    #         movie_id=???,
-    #         predicted_rating=???,
-    #         model_version=MODEL_VERSION
-    #     )
-    # except Exception as e:
-    #     logger.error(f"Prediction error: {e}")
-    #     raise HTTPException(status_code=500, detail=str(e))
-    pass
+    return _predict_pairs([(request.user_id, request.movie_id)])[0]
 
 
-# =============================================================================
-# TODO 2: Implement the /predict/batch endpoint (BONUS)
-# =============================================================================
-# Requirements:
-# - Method: POST
-# - Path: /predict/batch
-# - Request body: BatchPredictionRequest
-# - Response: BatchPredictionResponse
-# - Process multiple predictions in one request
-
-@app.post("/predict/batch", response_model=BatchPredictionResponse, tags=["Prediction"])
+@app.post(
+    "/predict/batch",
+    response_model=BatchPredictionResponse,
+    responses=PREDICTION_ERRORS,
+    tags=["Prediction"],
+)
 async def predict_batch(request: BatchPredictionRequest):
     """
-    Predict movie ratings for multiple user-movie pairs.
-    
-    Args:
-        request: BatchPredictionRequest with list of predictions
-        
-    Returns:
-        BatchPredictionResponse with all predicted ratings
+    Predict ratings for multiple user-movie pairs in one request.
+
+    Results come back in the same order as the request. An empty list returns no predictions.
     """
-    # TODO: Implement this endpoint (BONUS)
-    #
-    # if model is None or not model.is_loaded():
-    #     raise HTTPException(status_code=503, detail="Model not loaded")
-    #
-    # try:
-    #     results = []
-    #     for item in request.predictions:
-    #         rating = model.predict(item.user_id, item.movie_id)
-    #         results.append(PredictionResponse(...))
-    #     return BatchPredictionResponse(predictions=results, total_count=len(results))
-    # except Exception as e:
-    #     raise HTTPException(status_code=500, detail=str(e))
-    pass
+    results = _predict_pairs([(item.user_id, item.movie_id) for item in request.predictions])
+    return BatchPredictionResponse(predictions=results, total_count=len(results))
 
 
 # =============================================================================
