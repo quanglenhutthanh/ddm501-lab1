@@ -64,7 +64,7 @@ Model train bằng Python 3.12 nạp được bình thường trong image Python
 
 - [x] Điền bảng Team trong README
 - [x] Clone repo sang thư mục mới, làm lại từ đầu theo README: cả hai cách (có và không dùng Docker) đều chạy được
-- [ ] Mời tài khoản GitHub của thầy vào repo
+- [x] Mời tài khoản GitHub của thầy vào repo: không cần nữa, repo đã public
 - [ ] Nộp link repo
 
 ## Bắt đầu làm tiếp
@@ -77,7 +77,7 @@ Trên Windows nên làm trong WSL2 (Ubuntu 22.04 có sẵn Python 3.10) và đ�
 ## Quyết định đã chốt
 
 - `scikit-surprise` dùng 1.1.4 thay cho 1.1.3 của starter, để tránh rủi ro khi biên dịch.
-- Commit file `models/svd_model.pkl` vì đề yêu cầu nộp. Repo để private, vì file này chứa dữ liệu rating mà giấy phép MovieLens không cho phân phối lại.
+- Commit file `models/svd_model.pkl` vì đề yêu cầu nộp. Repo để public để thầy mở được link. Lưu ý: file này chứa dữ liệu rating mà giấy phép MovieLens không cho phân phối lại, nên cân nhắc chuyển về private sau khi chấm xong.
 - User hoặc phim lạ vẫn trả 200 với điểm mặc định của model, không báo lỗi.
 - Không sửa `/health` vì starter ghi "DO NOT MODIFY". Endpoint này trả 200 cả khi model chưa nạp, nên health check của Docker đọc thêm nội dung trả về.
 - Không làm Redis và Prometheus vì không có điểm.
