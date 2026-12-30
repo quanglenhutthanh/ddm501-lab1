@@ -12,7 +12,7 @@ File này để cả nhóm biết phần nào đã xong, phần nào cần làm 
 | API | 25% | Xong |
 | Docker | 20% | Xong |
 | Test | 20% | Xong |
-| Tài liệu | 10% | Gần xong, bảng Team thiếu GitHub và đóng góp của Phú, Quân |
+| Tài liệu | 10% | Xong |
 
 ## Đã làm
 
@@ -62,7 +62,7 @@ Model train bằng Python 3.12 nạp được bình thường trong image Python
 
 ### 3. Hoàn thiện và nộp
 
-- [ ] Điền bảng Team trong README (đã có đủ tên; còn thiếu GitHub và đóng góp của Phú, Quân)
+- [x] Điền bảng Team trong README
 - [x] Clone repo sang thư mục mới, làm lại từ đầu theo README: cả hai cách (có và không dùng Docker) đều chạy được
 - [ ] Mời tài khoản GitHub của thầy vào repo
 - [ ] Nộp link repo
