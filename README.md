@@ -171,7 +171,10 @@ The tests use `models/svd_model.pkl`, which is included in the repository.
 
 | Name | GitHub | Contribution |
 |---|---|---|
-| | | |
+| Đỗ Hoàng Tỷ Phú | | |
+| Bùi Đặng Minh Quân | | |
+| Lê Nhựt Thanh Quang | [@quanglenhutthanh](https://github.com/quanglenhutthanh) | Model, API, tests, Docker files, README |
+| Nguyễn Xuân Trường | [@truong0204](https://github.com/truong0204) | Docker build and verification, retraining check on Python 3.10, README walkthrough from a fresh clone |
 
 ## Data Source
 
