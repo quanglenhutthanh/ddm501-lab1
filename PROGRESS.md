@@ -10,7 +10,7 @@ File này để cả nhóm biết phần nào đã xong, phần nào cần làm 
 |---|---|---|
 | Model | 25% | Xong |
 | API | 25% | Xong |
-| Docker | 20% | **Đã viết file, chưa build lần nào** |
+| Docker | 20% | Xong |
 | Test | 20% | Xong |
 | Tài liệu | 10% | Gần xong, thiếu bảng thành viên |
 
@@ -25,24 +25,24 @@ File này để cả nhóm biết phần nào đã xong, phần nào cần làm 
 | Test | `tests/test_api.py` | 51 test qua hết, phủ 96% code |
 | README | `README.md` | Cài và chạy không dùng Docker trên một bản sao sạch: được |
 
-Tất cả mới kiểm tra trên macOS (chip ARM) với Python 3.12.
+Đã kiểm tra trên macOS (chip ARM) với Python 3.12 và 3.10, và trong Docker (Python 3.10). Chưa thử trên Windows hay chip Intel/AMD.
 
-## Chưa làm
+## Việc còn lại và kết quả kiểm tra
 
-### 1. Docker (20%)
+### 1. Docker (20%): xong
 
-Đã có `Dockerfile`, `docker-compose.yml`, `.dockerignore`. Cần build và kiểm tra:
+Đã có `Dockerfile`, `docker-compose.yml`, `.dockerignore`. Đã build và kiểm tra ngày 30/12/2026 (dùng cổng 8001 trên máy, vì cổng 8000 đang bận):
 
-- [ ] Build và chạy: `docker compose up -d --build`
-- [ ] Đợi khoảng 30 giây, `docker compose ps` phải ghi `healthy`
-- [ ] Gọi thử, phải ra 3.58:
+- [x] Build và chạy: `docker compose up -d --build`
+- [x] Đợi khoảng 30 giây, `docker compose ps` phải ghi `healthy` (thực tế khoảng 6 giây)
+- [x] Gọi thử, phải ra 3.58 (đúng 3.58):
 
   ```bash
   curl -X POST http://localhost:8000/predict -H "Content-Type: application/json" -d '{"user_id": "196", "movie_id": "242"}'
   ```
 
-- [ ] Mở http://localhost:8000/docs
-- [ ] Thử trường hợp thiếu model. Sau khoảng 2 phút `docker ps` phải ghi `unhealthy`:
+- [x] Mở http://localhost:8000/docs (mới gọi bằng `curl`, trả về 200)
+- [x] Thử trường hợp thiếu model. Sau khoảng 2 phút `docker ps` phải ghi `unhealthy` (thực tế khoảng 65 giây):
 
   ```bash
   docker compose run -d --name thu-loi -e MODEL_PATH=/khong/co.pkl api
@@ -50,20 +50,20 @@ Tất cả mới kiểm tra trên macOS (chip ARM) với Python 3.12.
   docker rm -f thu-loi
   ```
 
-**Cần để ý:** file model được train bằng Python 3.12, còn image dùng Python 3.10. Nếu container không nạp được model, xem `docker compose logs api`, rồi làm mục 2.
+Model train bằng Python 3.12 nạp được bình thường trong image Python 3.10. Chạy 51 test bên trong container cũng qua hết.
 
-### 2. Train lại model bằng Python 3.10 (nên làm)
+### 2. Train lại model bằng Python 3.10: xong
 
 Để model khớp với môi trường trong Docker.
 
-- [ ] `python scripts/train_model.py` trong venv Python 3.10
-- [ ] Nếu RMSE, MAE hoặc điểm ví dụ khác đi thì sửa trong README
-- [ ] Chạy lại `pytest tests/ -v --cov=app`
+- [x] `python scripts/train_model.py` trong venv Python 3.10: file model giống hệt file đang có (cùng SHA-1), nên không cần commit lại
+- [x] Nếu RMSE, MAE hoặc điểm ví dụ khác đi thì sửa trong README: không đổi (0.9350, 0.7372, 3.58, 3.84)
+- [x] Chạy lại `pytest tests/ -v --cov=app`: 51 test qua hết, phủ 96%
 
 ### 3. Hoàn thiện và nộp
 
 - [ ] Điền bảng Team trong README
-- [ ] Clone repo sang thư mục mới, làm lại từ đầu theo README
+- [x] Clone repo sang thư mục mới, làm lại từ đầu theo README: cả hai cách (có và không dùng Docker) đều chạy được
 - [ ] Mời tài khoản GitHub của thầy vào repo
 - [ ] Nộp link repo
 
@@ -87,3 +87,4 @@ Trên Windows nên làm trong WSL2 (Ubuntu 22.04 có sẵn Python 3.10) và đ�
 | Ngày | Người làm | Việc đã làm |
 |---|---|---|
 | 29/12/2026 | Quang | Model, API, test, README; viết file Docker (chưa build) |
+| 30/12/2026 | Truong | Build và kiểm tra Docker; train lại bằng Python 3.10; chạy lại README từ bản clone mới |
