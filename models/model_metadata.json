@@ -1,0 +1,17 @@
+{
+  "model_version": "1.0.0",
+  "model_type": "SVD (Collaborative Filtering)",
+  "dataset": "MovieLens 100K",
+  "metrics": {
+    "rmse": 0.9350,
+    "mae": 0.7372
+  },
+  "training": {
+    "random_state": 42,
+    "n_factors": 100,
+    "n_epochs": 20,
+    "lr_all": 0.005,
+    "reg_all": 0.02,
+    "cv_folds": 5
+  }
+}

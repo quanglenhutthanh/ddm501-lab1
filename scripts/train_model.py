@@ -13,6 +13,8 @@ Usage:
 
 import pickle
 import os
+import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 # Keep the dataset inside the project (data/ is git-ignored).
@@ -95,6 +97,31 @@ def main():
         pickle.dump(model, f)
     
     print("      Model saved successfully!")
+
+    metadata_path = models_dir / "model_metadata.json"
+    metadata = {
+        "model_version": "1.0.0",
+        "model_type": "SVD (Collaborative Filtering)",
+        "dataset": "MovieLens 100K",
+        "metrics": {
+            "rmse": round(float(cv_results['test_rmse'].mean()), 4),
+            "mae": round(float(cv_results['test_mae'].mean()), 4),
+        },
+        "training": {
+            "random_state": RANDOM_STATE,
+            "n_factors": 100,
+            "n_epochs": 20,
+            "lr_all": 0.005,
+            "reg_all": 0.02,
+            "cv_folds": 5,
+        },
+        "trained_at": datetime.now(timezone.utc).isoformat(),
+    }
+    with open(metadata_path, 'w', encoding='utf-8') as f:
+        json.dump(metadata, f, indent=2)
+        f.write('\n')
+
+    print(f"      Metadata saved to {metadata_path}")
     
     # ==========================================================================
     # Test prediction

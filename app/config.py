@@ -10,6 +10,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 # Model settings
 MODEL_PATH = os.getenv("MODEL_PATH", str(BASE_DIR / "models" / "svd_model.pkl"))
+MODEL_METADATA_PATH = os.getenv(
+    "MODEL_METADATA_PATH", str(BASE_DIR / "models" / "model_metadata.json")
+)
 MODEL_VERSION = os.getenv("MODEL_VERSION", "1.0.0")
 
 # API settings

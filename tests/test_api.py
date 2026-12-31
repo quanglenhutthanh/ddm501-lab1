@@ -39,6 +39,23 @@ class FailingModel:
         raise ValueError("secret internal detail")
 
 
+class FakePrediction:
+    """Minimal prediction result for testing rating bounds."""
+
+    def __init__(self, estimate):
+        self.est = estimate
+
+
+class FakeEstimateModel:
+    """Stand-in model that returns a configured estimate."""
+
+    def __init__(self, estimate):
+        self.estimate = estimate
+
+    def predict(self, user_id, movie_id):
+        return FakePrediction(self.estimate)
+
+
 # =============================================================================
 # Health Check Tests
 # =============================================================================
@@ -89,6 +106,7 @@ class TestRootEndpoint:
         assert "name" in data
         assert "version" in data
         assert "docs" in data
+        assert data["health"] == "/health"
 
 
 # =============================================================================
@@ -253,6 +271,10 @@ class TestModelInfoEndpoint:
         prediction = client.post("/predict", json=VALID_PAIR).json()
         assert data["model_version"] == prediction["model_version"]
         assert data["is_loaded"] is True
+        assert data["dataset"] == "MovieLens 100K"
+        assert data["metadata_loaded"] is True
+        assert data["metrics"]["rmse"] >= 0.0
+        assert data["metrics"]["mae"] >= 0.0
 
 
 # =============================================================================
@@ -319,6 +341,19 @@ class TestMovieRatingModel:
         ratings = MovieRatingModel().predict_batch(pairs)
         assert len(ratings) == len(pairs)
         assert all(1.0 <= rating <= 5.0 for rating in ratings)
+
+    @pytest.mark.parametrize(
+        "estimate,expected",
+        [
+            (0.25, 1.0),
+            (5.75, 5.0),
+        ],
+    )
+    def test_predictions_are_clipped_to_rating_range(self, estimate, expected):
+        """Test that estimates outside 1-5 are clipped before rounding."""
+        wrapper = MovieRatingModel()
+        wrapper.model = FakeEstimateModel(estimate)
+        assert wrapper.predict("196", "242") == expected
 
 
 # =============================================================================

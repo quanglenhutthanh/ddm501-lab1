@@ -69,6 +69,40 @@ class HealthResponse(_ResponseModel):
 
 
 # =============================================================================
+# Model info
+# =============================================================================
+class ModelMetricsResponse(_ResponseModel):
+    """Cross-validation metrics for the loaded model."""
+
+    rmse: float | None = Field(
+        None,
+        ge=0.0,
+        description="Mean RMSE from 5-fold cross-validation",
+        examples=[0.9350],
+    )
+    mae: float | None = Field(
+        None,
+        ge=0.0,
+        description="Mean MAE from 5-fold cross-validation",
+        examples=[0.7372],
+    )
+
+
+class ModelInfoResponse(_ResponseModel):
+    """Information about the loaded model."""
+
+    model_version: str = Field(..., examples=["1.0.0"])
+    model_type: str = Field(..., examples=["SVD (Collaborative Filtering)"])
+    dataset: str = Field(..., examples=["MovieLens 100K"])
+    metrics: ModelMetricsResponse = Field(
+        ...,
+        examples=[{"rmse": 0.9350, "mae": 0.7372}],
+    )
+    metadata_loaded: bool = Field(..., examples=[True])
+    is_loaded: bool = Field(..., examples=[True])
+
+
+# =============================================================================
 # Batch prediction
 # =============================================================================
 class PredictionItem(_RequestModel):
@@ -96,6 +130,40 @@ class BatchPredictionResponse(BaseModel):
         ..., description="Predictions, in the same order as the request"
     )
     total_count: int = Field(..., description="Number of predictions returned", examples=[2])
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "predictions": [
+                        {
+                            "user_id": "196",
+                            "movie_id": "242",
+                            "predicted_rating": 3.58,
+                            "model_version": "1.0.0",
+                        }
+                    ],
+                    "total_count": 1,
+                }
+            ]
+        }
+    )
+
+
+# =============================================================================
+# Root endpoint
+# =============================================================================
+class RootResponse(_ResponseModel):
+    """API information returned by the root endpoint."""
+
+    name: str = Field(..., examples=["Movie Rating Prediction API"])
+    version: str = Field(..., examples=["1.0.0"])
+    description: str = Field(
+        ...,
+        examples=["API for predicting movie ratings using collaborative filtering"],
+    )
+    docs: str = Field(..., examples=["/docs"])
+    health: str = Field(..., examples=["/health"])
 
 
 # =============================================================================

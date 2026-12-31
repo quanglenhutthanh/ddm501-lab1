@@ -3,10 +3,18 @@ FastAPI application for Movie Rating Prediction.
 """
 
 from fastapi import FastAPI, HTTPException
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
+import json
 import logging
 
-from app.config import API_TITLE, API_DESCRIPTION, API_VERSION, MODEL_VERSION
+from app.config import (
+    API_TITLE,
+    API_DESCRIPTION,
+    API_VERSION,
+    MODEL_VERSION,
+    MODEL_METADATA_PATH,
+)
 from app.model import MovieRatingModel
 from app.schemas import (
     PredictionRequest,
@@ -15,6 +23,9 @@ from app.schemas import (
     BatchPredictionRequest,
     BatchPredictionResponse,
     ErrorResponse,
+    ModelInfoResponse,
+    ModelMetricsResponse,
+    RootResponse,
 )
 
 # Setup logging
@@ -43,18 +54,27 @@ app.add_middleware(
 # Load model at startup
 # =============================================================================
 model: MovieRatingModel = None
+model_metadata: dict = None
 
 
 @app.on_event("startup")
 async def startup_event():
     """Load model when application starts."""
-    global model
+    global model, model_metadata
     try:
         model = MovieRatingModel()
         logger.info("Model loaded successfully at startup")
     except Exception as e:
         logger.error(f"Failed to load model: {e}")
         # Model will be None, health check will report unhealthy
+
+    try:
+        with open(MODEL_METADATA_PATH, "r", encoding="utf-8") as metadata_file:
+            model_metadata = json.load(metadata_file)
+        logger.info("Model metadata loaded successfully at startup")
+    except Exception as e:
+        model_metadata = None
+        logger.error(f"Failed to load model metadata: {e}")
 
 
 # =============================================================================
@@ -83,13 +103,13 @@ PREDICTION_ERRORS = {
 }
 
 
-def _predict_pairs(pairs: list) -> list:
+async def _predict_pairs(pairs: list) -> list:
     """Predict ratings for (user_id, movie_id) pairs, turning failures into HTTP errors."""
     if model is None or not model.is_loaded():
         raise HTTPException(status_code=503, detail="Model not loaded")
 
     try:
-        ratings = model.predict_batch(pairs)
+        ratings = await run_in_threadpool(model.predict_batch, pairs)
         return [
             PredictionResponse(
                 user_id=user_id,
@@ -120,7 +140,7 @@ async def predict(request: PredictionRequest):
 
     An unknown user or movie is not an error: the model falls back to average ratings.
     """
-    return _predict_pairs([(request.user_id, request.movie_id)])[0]
+    return (await _predict_pairs([(request.user_id, request.movie_id)]))[0]
 
 
 @app.post(
@@ -135,36 +155,46 @@ async def predict_batch(request: BatchPredictionRequest):
 
     Results come back in the same order as the request. An empty list returns no predictions.
     """
-    results = _predict_pairs([(item.user_id, item.movie_id) for item in request.predictions])
+    results = await _predict_pairs(
+        [(item.user_id, item.movie_id) for item in request.predictions]
+    )
     return BatchPredictionResponse(predictions=results, total_count=len(results))
 
 
 # =============================================================================
 # Root endpoint
 # =============================================================================
-@app.get("/", tags=["Info"])
+@app.get("/", response_model=RootResponse, tags=["Info"])
 async def root():
     """Root endpoint with API information."""
-    return {
-        "name": API_TITLE,
-        "version": API_VERSION,
-        "description": API_DESCRIPTION,
-        "docs": "/docs",
-        "health": "/health",
-    }
+    return RootResponse(
+        name=API_TITLE,
+        version=API_VERSION,
+        description=API_DESCRIPTION,
+        docs="/docs",
+        health="/health",
+    )
 
 
 # =============================================================================
 # Model info endpoint
 # =============================================================================
-@app.get("/model/info", tags=["Info"])
+@app.get("/model/info", response_model=ModelInfoResponse, tags=["Info"])
 async def model_info():
     """Get information about the loaded model."""
-    return {
-        "model_version": MODEL_VERSION,
-        "model_type": "SVD (Collaborative Filtering)",
-        "is_loaded": model is not None and model.is_loaded(),
-    }
+    metadata = model_metadata or {}
+    metrics = metadata.get("metrics", {})
+    return ModelInfoResponse(
+        model_version=MODEL_VERSION,
+        model_type="SVD (Collaborative Filtering)",
+        dataset=metadata.get("dataset", "MovieLens 100K"),
+        metrics=ModelMetricsResponse(
+            rmse=metrics.get("rmse"),
+            mae=metrics.get("mae"),
+        ),
+        metadata_loaded=model_metadata is not None,
+        is_loaded=model is not None and model.is_loaded(),
+    )
 
 
 # =============================================================================
