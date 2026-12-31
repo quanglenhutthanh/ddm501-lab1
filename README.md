@@ -70,7 +70,7 @@ The script downloads the dataset to `data/`, runs 5-fold cross-validation, train
 | GET | `/health` | Health status and whether the model is loaded |
 | POST | `/predict` | Predict one rating |
 | POST | `/predict/batch` | Predict up to 1,000 ratings |
-| GET | `/model/info` | Model version and type |
+| GET | `/model/info` | Model version, type, dataset and cross-validation metrics |
 | GET | `/` | API information |
 | GET | `/docs` | Swagger UI |
 
@@ -124,11 +124,31 @@ curl -X POST http://localhost:8000/predict/batch \
 | 500 | Prediction failed; details are in the server log |
 | 503 | The model is not loaded |
 
+### Model information
+
+```bash
+curl http://localhost:8000/model/info
+```
+
+```json
+{
+  "model_version": "1.0.0",
+  "model_type": "SVD (Collaborative Filtering)",
+  "dataset": "MovieLens 100K",
+  "metrics": {"rmse": 0.9350, "mae": 0.7372},
+  "metadata_loaded": true,
+  "is_loaded": true
+}
+```
+
+The training script writes `models/model_metadata.json` with RMSE/MAE and training parameters.
+
 ## Configuration
 
 | Environment variable | Default | Description |
 |---|---|---|
 | `MODEL_PATH` | `models/svd_model.pkl` | Model file to load |
+| `MODEL_METADATA_PATH` | `models/model_metadata.json` | Model metadata file for `/model/info` |
 | `MODEL_VERSION` | `1.0.0` | Version returned with each prediction |
 
 ## Running Tests
@@ -142,6 +162,18 @@ pytest tests/ -v --cov=app --cov-report=html
 
 The tests use `models/svd_model.pkl`, which is included in the repository.
 
+## Latency Check
+
+Measured inside Docker Compose on the API container network:
+
+| Scenario | p50 | p95 |
+|---|---|---|
+| 100 sequential `/predict` requests | 1.37 ms | 3.30 ms |
+| 100 concurrent `/predict` requests | 59.36 ms | 105.89 ms |
+| Batch 1,000 predictions | 12.55 ms total | - |
+
+These values are environment-dependent and are evidence of behavior, not a guaranteed SLA.
+
 ## Project Structure
 
 ```
@@ -151,7 +183,8 @@ The tests use `models/svd_model.pkl`, which is included in the repository.
 │   ├── schemas.py        # Request and response schemas
 │   └── config.py         # Configuration
 ├── models/
-│   └── svd_model.pkl     # Trained model
+│   ├── svd_model.pkl     # Trained model
+│   └── model_metadata.json # Dataset, metrics and training parameters
 ├── scripts/
 │   └── train_model.py    # Training script
 ├── tests/

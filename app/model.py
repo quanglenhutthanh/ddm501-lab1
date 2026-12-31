@@ -82,7 +82,8 @@ class MovieRatingModel:
 
         # IDs are strings in the training data; an int would look like an unknown ID
         prediction = self.model.predict(str(user_id), str(movie_id))
-        return round(float(prediction.est), 2)
+        estimate = max(1.0, min(5.0, float(prediction.est)))
+        return round(estimate, 2)
 
     def predict_batch(self, pairs: List[Tuple[str, str]]) -> List[float]:
         """
